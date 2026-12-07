@@ -1,0 +1,37 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+  "skills": {
+    "paths": [".opencode/skills", ".agents/skills"]
+  },
+  "references": {
+    "docs": {
+      "path": "./docs",
+      "description": "Documentacion del proyecto de facturacion electronica"
+    }
+  },
+  "agent": {
+    "php-expert": {
+      "description": "Experto en PHP 8+, PSR-12, arquitectura MVC, y patrones de diseño para el proyecto de facturacion electronica.",
+      "mode": "subagent",
+      "permission": { "edit": "allow" }
+    },
+    "security-reviewer": {
+      "description": "Revisa codigo vulnerabilidades de seguridad, inyeccion SQL, XSS, CSRF, y hardening general.",
+      "mode": "subagent",
+      "permission": { "edit": "deny" }
+    }
+  },
+  "permission": {
+    "edit": "allow",
+    "bash": {
+      "composer *": "allow",
+      "php *": "allow",
+      "npm *": "allow",
+      "*": "ask"
+    },
+    "skill": {
+      "*": "allow"
+    }
+  }
+}

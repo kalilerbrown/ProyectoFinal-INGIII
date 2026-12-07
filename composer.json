@@ -1,0 +1,37 @@
+{
+  "name": "proyecto-ing2/facturacion-electronica",
+  "description": "Sistema de Facturacion Electronica con ITBMS - Panama",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.1",
+    "ext-pdo": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "^3.0",
+    "guzzlehttp/guzzle": "*",
+    "phpstan/phpstan": "^1.10",
+    "phpunit/phpunit": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "analyze": "phpstan analyse app/ --level=6 --memory-limit=256M",
+    "format": "php-cs-fixer fix app/ --rules=@PSR12",
+    "format:check": "php-cs-fixer fix app/ --rules=@PSR12 --dry-run --diff"
+  },
+  "config": {
+    "sort-packages": true,
+    "optimize-autoloader": true
+  }
+}

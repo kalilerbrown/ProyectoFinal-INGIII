@@ -1,0 +1,13 @@
+parameters:
+    level: 6
+    paths:
+        - app/
+    tmpDir: storage/phpstan
+    treatPhpDocTypesAsCertain: false
+    checkMissingIterableValueType: true
+    checkGenericClassInNonGenericObjectType: true
+
+    ignoreErrors:
+        - '#Call to an undefined method PDO::[a-zA-Z]+#'
+        - '#Method App\\Core\\Database::pdo\(\) returns PDO but returns #'
+        - '#Offset .* does not exist on array#'

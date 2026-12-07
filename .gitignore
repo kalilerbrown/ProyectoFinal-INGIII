@@ -1,0 +1,13 @@
+/config/config.php
+/database/schema.sql
+/storage/
+/vendor/
+.env
+*.log
+.DS_Store
+Thumbs.db
+.phpunit.result.cache
+.phpstan.cache
+.phpunit.cache/
+.idea/
+.vscode/
