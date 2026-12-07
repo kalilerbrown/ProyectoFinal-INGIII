@@ -13,7 +13,7 @@
     "friendsofphp/php-cs-fixer": "^3.0",
     "guzzlehttp/guzzle": "*",
     "phpstan/phpstan": "^1.10",
-    "phpunit/phpunit": "*"
+    "phpunit/phpunit": "~11.5"
   },
   "autoload": {
     "psr-4": {
@@ -32,6 +32,9 @@
   },
   "config": {
     "sort-packages": true,
-    "optimize-autoloader": true
+    "optimize-autoloader": true,
+    "platform": {
+      "php": "8.2.12"
+    }
   }
 }
