@@ -2,14 +2,31 @@
 
 Sistema de facturacion electronica con ITBMS (7%) para Panama. Backend PHP 8+ con arquitectura MVC, frontend SPA vanilla JS, base de datos MySQL/MariaDB.
 
-## Instalacion
+## Instalación y pruebas
 
-1. Copia el proyecto en `C:\xampp\htdocs\Proyecto-ING2`.
-2. Inicia Apache y MySQL desde el panel de XAMPP.
-3. Abre phpMyAdmin e importa `database/schema.sql`.
-4. Copia `.env.example` a `.env` y configura tus credenciales.
-5. (Opcional) Ejecuta `composer install` para autoloading PSR-4.
-6. Abre `http://localhost/Proyecto-ING2/public/`.
+Requisitos: XAMPP con PHP 8.2 o superior, Composer y Git.
+
+1. Clona el repositorio en `C:\xampp\htdocs`, de modo que quede en `C:\xampp\htdocs\Proyecto-ING2`:
+   ```
+   cd C:\xampp\htdocs
+   git clone https://github.com/kalilerbrown/ProyectoFinal-INGIII.git Proyecto-ING2
+   ```
+2. En `C:\xampp\php\php.ini`, comprueba que la línea `extension=zip` no empiece con `;`. Si la tiene, quítala y reinicia Apache. Composer la necesita para descargar los paquetes.
+3. Instala las dependencias (PHPUnit 11.5 y Guzzle):
+   ```
+   cd C:\xampp\htdocs\Proyecto-ING2
+   composer install
+   ```
+4. Inicia Apache y MySQL en XAMPP. En phpMyAdmin, importa `database/schema.sql`: crea la base `proyecto_ing2` con los datos de ejemplo. Al importar aparecerán avisos amarillos (#1046 y #1051); son normales y la base se crea bien. `config/config.php` ya viene listo para XAMPP (usuario `root`, sin contraseña); no hace falta `.env`.
+5. Abre `http://localhost/Proyecto-ING2/public/` y entra con `admin@facturapro.test` / `password`.
+6. Corre las pruebas:
+   ```
+   .\vendor\bin\phpunit --testdox
+   ```
+
+Antes de cada ciclo de pruebas (ciclo 1 y ciclo 2), reimporta `database/schema.sql`, porque las pruebas crean facturas y descuentan stock.
+
+> **Nota:** el login tiene límite de intentos: a partir del sexto inicio de sesión con el mismo correo en 5 minutos (incluso si son correctos), el sistema bloquea por 5 minutos. Cada ejecución de phpunit inicia sesión una sola vez, sin importar cuántas clases de prueba haya (la sesión se comparte desde `ApiTestCase`). Si las pruebas fallan con HTTP 429, espera 5 minutos y vuelve a correrlas.
 
 ## Credenciales Demo
 
@@ -118,12 +135,3 @@ El proyecto incluye skills para asistentes de desarrollo en `.opencode/skills/`:
 - `security` — Hardening, validacion, prevencion de vulnerabilidades
 - `database` — Optimizacion SQL, migraciones, integridad
 - `invoicing` — Reglas de negocio, ITBMS, CUFE, PDF
-
-## Pruebas automatizadas (caja negra)
-
-Requisitos: XAMPP activo, base de datos importada desde database/schema.sql y PHP 8.1+.
-
-composer install
-vendor\bin\phpunit
-
-Las pruebas están en la carpeta tests/ (PHPUnit + Guzzle).
