@@ -118,3 +118,12 @@ El proyecto incluye skills para asistentes de desarrollo en `.opencode/skills/`:
 - `security` — Hardening, validacion, prevencion de vulnerabilidades
 - `database` — Optimizacion SQL, migraciones, integridad
 - `invoicing` — Reglas de negocio, ITBMS, CUFE, PDF
+
+## Pruebas automatizadas (caja negra)
+
+Requisitos: XAMPP activo, base de datos importada desde database/schema.sql y PHP 8.1+.
+
+composer install
+vendor\bin\phpunit
+
+Las pruebas están en la carpeta tests/ (PHPUnit + Guzzle).
