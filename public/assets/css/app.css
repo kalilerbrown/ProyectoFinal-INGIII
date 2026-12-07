@@ -400,7 +400,7 @@ button {
     gap: 16px;
 }
 
-.mobile-menu {
+.icon-button.mobile-menu {
     display: none;
 }
 
@@ -1152,9 +1152,12 @@ textarea {
 
 .search-box {
     position: relative;
+    display: block; /* en Facturacion es un <label> (inline): sin esto la lupa no se centra respecto al campo */
 }
 
-.search-box span {
+/* La lupa es un <svg> directo en ambos buscadores; antes solo se posicionaba un <span> que no existe */
+.search-box span,
+.search-box > svg {
     color: var(--subtle);
     left: 12px;
     position: absolute;
@@ -1737,7 +1740,7 @@ td input {
         margin-left: 0;
     }
 
-    .mobile-menu {
+    .icon-button.mobile-menu {
         display: flex;
     }
 
@@ -2151,6 +2154,13 @@ button.loading::before {
 .sidebar-backdrop.visible {
     display: block;
     animation: fadeIn 0.2s ease-out;
+}
+
+/* En escritorio el menú lateral siempre está visible: el fondo oscuro no debe quedar pegado al agrandar la ventana */
+@media (min-width: 921px) {
+    .sidebar-backdrop.visible {
+        display: none;
+    }
 }
 
 /* ============================================

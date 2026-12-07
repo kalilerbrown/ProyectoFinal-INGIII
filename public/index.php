@@ -171,7 +171,7 @@ $config = require __DIR__ . '/../config/config.php';
                                 <select id="clientSelect" required>
                                     <option value="">Seleccione un cliente registrado...</option>
                                 </select>
-                                <button class="link-button" type="button" data-view="clients">+ Nuevo Cliente</button>
+                                <button class="link-button" type="button" data-view="clients" data-return="invoice">+ Nuevo Cliente</button>
                             </label>
 
                             <label class="field span-3">

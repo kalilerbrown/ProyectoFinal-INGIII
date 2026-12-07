@@ -11,6 +11,7 @@ const state = {
     nextInvoiceNumber: 'Borrador',
     currentView: 'dashboard',
     editingClientId: null,
+    returnToInvoice: false,
     editingProductId: null,
     editingUserId: null,
     settingsTab: 'general',
@@ -40,6 +41,7 @@ function bindGlobalEvents() {
     document.querySelectorAll('[data-view]').forEach(link => {
         link.addEventListener('click', event => {
             event.preventDefault();
+            state.returnToInvoice = event.currentTarget.dataset.return === 'invoice';
             showView(event.currentTarget.dataset.view);
         });
     });
@@ -47,6 +49,46 @@ function bindGlobalEvents() {
     document.querySelectorAll('[data-close]').forEach(button => {
         button.addEventListener('click', () => button.closest('.modal').classList.remove('open'));
     });
+
+    // Delegados en el documento: cubren tambien los inputs que se redibujan (items y formulario de productos)
+    document.addEventListener('keydown', blockNumericKeys);
+    document.addEventListener('paste', cleanNumericPaste);
+}
+
+/* ============================================
+   CAMPOS NUMERICOS (solo interfaz; la API mantiene su propia validacion)
+   ============================================ */
+const NUMERIC_FIELDS = '[data-field="quantity"], [data-field="descuento_pct"], #descuentoGlobal, #productForm [name="price"], #productForm [name="stock"]';
+
+function blockNumericKeys(event) {
+    if (event.target.matches?.(NUMERIC_FIELDS) && ['e', 'E', '+', '-'].includes(event.key)) {
+        event.preventDefault();
+    }
+}
+
+function cleanNumericPaste(event) {
+    if (!event.target.matches?.(NUMERIC_FIELDS)) return;
+    const text = event.clipboardData?.getData('text') || '';
+    if (/[eE+-]/.test(text)) {
+        // Se rechaza en vez de limpiar: quitar el "-" de "-5" cambiaria el sentido del valor
+        event.preventDefault();
+        toast('Pegado rechazado: el valor no puede contener los signos -, + ni la letra e.', 'warning');
+    }
+}
+
+function clampPercent(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.min(100, Math.max(0, number)) : 0;
+}
+
+function normalizeGlobalDiscount(event) {
+    const value = Number(event.target.value);
+    const pct = clampPercent(value);
+    if (pct !== value) {
+        toast('El descuento global debe estar entre 0 y 100.', 'warning');
+    }
+    event.target.value = pct;
+    renderTotals();
 }
 
 function bindInvoiceEvents() {
@@ -66,6 +108,7 @@ function bindInvoiceEvents() {
         setTimeout(renderItems, 0);
     });
     document.getElementById('descuentoGlobal').addEventListener('input', renderTotals);
+    document.getElementById('descuentoGlobal').addEventListener('change', normalizeGlobalDiscount);
 }
 
 function togglePassword() {
@@ -873,7 +916,8 @@ function renderClientsView() {
     const end = Math.min(page * perPage, state.clients.length);
 
     document.getElementById('view-clients').innerHTML = `
-        ${pageHeader('Gestion de Clientes', 'Administra el directorio de clientes para facturacion y seguimiento.')}
+        ${pageHeader('Gestion de Clientes', 'Administra el directorio de clientes para facturacion y seguimiento.',
+            state.returnToInvoice ? '<button class="secondary-button" type="button" id="backToInvoiceBtn">← Volver a la factura</button>' : '')}
         <section class="split-grid">
             <form class="surface entity-form animate-fade-in-up" id="clientForm">
                 <h3>${editing ? 'Actualizar Cliente' : 'Agregar Cliente'}</h3>
@@ -949,6 +993,7 @@ function renderClientsView() {
         </section>
     `;
     document.getElementById('clientForm').addEventListener('submit', submitClient);
+    document.getElementById('backToInvoiceBtn')?.addEventListener('click', () => backToInvoice());
     document.getElementById('cancelClientEdit')?.addEventListener('click', () => {
         state.editingClientId = null;
         renderClientsView();
@@ -962,16 +1007,19 @@ async function submitClient(event) {
     const submitBtn = event.currentTarget.querySelector('button[type="submit"]');
     showLoading(submitBtn, 'Guardando...');
     try {
-        if (state.editingClientId) {
-            await apiPut(`/clients&id=${state.editingClientId}`, payload);
-        } else {
-            await apiPost('/clients', payload);
-        }
+        const isNew = !state.editingClientId;
+        const response = isNew
+            ? await apiPost('/clients', payload)
+            : await apiPut(`/clients&id=${state.editingClientId}`, payload);
         state.editingClientId = null;
         state.clients = (await apiGet('/clients')).data || [];
         renderClients();
-        renderClientsView();
         toast('Cliente guardado correctamente.');
+        if (isNew && state.returnToInvoice) {
+            backToInvoice(response.data?.id);
+        } else {
+            renderClientsView();
+        }
     } catch (error) {
         toast(error.message, 'error');
     } finally {
@@ -1619,8 +1667,19 @@ function logout() {
    ============================================ */
 function renderClients() {
     const select = document.getElementById('clientSelect');
+    const selected = select.value;
     select.innerHTML = '<option value="">Seleccione un cliente registrado...</option>';
     state.clients.forEach(client => select.append(new Option(client.name, client.id)));
+    select.value = selected; // conserva la seleccion; si el cliente ya no existe queda vacio
+}
+
+// Regresa a la factura en curso (sus items siguen en state.items) y, si se indica, selecciona el cliente
+function backToInvoice(clientId = null) {
+    state.returnToInvoice = false;
+    showView('invoice');
+    if (clientId) {
+        document.getElementById('clientSelect').value = String(clientId);
+    }
 }
 
 function renderProductOptions() {
@@ -1722,7 +1781,25 @@ function renderItems() {
 function updateItem(event) {
     const index = Number(event.target.dataset.index);
     const field = event.target.dataset.field;
-    const value = Number(event.target.value);
+    let value = Number(event.target.value);
+
+    if (field === 'quantity') {
+        const quantity = Math.floor(value);
+        if (!(quantity >= 1)) {
+            toast('La cantidad minima es 1. Se ajusto a 1.', 'warning');
+        } else if (quantity !== value) {
+            toast(`La cantidad debe ser entera: ${value} se ajusto a ${quantity}.`, 'warning');
+        }
+        value = quantity >= 1 ? quantity : 1;
+    }
+
+    if (field === 'descuento_pct') {
+        const pct = clampPercent(value);
+        if (pct !== value) {
+            toast('El descuento debe estar entre 0 y 100.', 'warning');
+        }
+        value = pct;
+    }
 
     if (field === 'quantity' && value > Number(state.items[index].stock)) {
         toast(`Stock insuficiente para ${state.items[index].name}. Disponible: ${state.items[index].stock}.`);
@@ -1747,7 +1824,7 @@ function totals() {
         descuentoItems += descuento;
     }
     const subtotal = subtotalBruto - descuentoItems;
-    const descuentoGlobalPct = Number(document.getElementById('descuentoGlobal')?.value || 0);
+    const descuentoGlobalPct = clampPercent(document.getElementById('descuentoGlobal')?.value || 0);
     const descuentoGlobalMonto = subtotal * (descuentoGlobalPct / 100);
     const subtotalNeto = subtotal - descuentoGlobalMonto;
     const tax = subtotalNeto * 0.07;
