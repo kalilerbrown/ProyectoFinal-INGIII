@@ -210,10 +210,16 @@ final class Invoice
         $prefixStmt = $pdo->query("SELECT setting_value FROM configuracion WHERE setting_key = 'invoice_prefix'");
         $prefix = $prefixStmt->fetchColumn() ?: 'FE';
 
-        $stmt = $pdo->prepare('SELECT COUNT(*) + 1 FROM facturas WHERE YEAR(issue_date) = :year');
-        $stmt->execute(['year' => $year]);
+        $base = sprintf('%s-%s-', $prefix, $year);
+        $stmt = $pdo->prepare(
+            'SELECT COALESCE(MAX(CAST(SUBSTRING(numero_Fact, :pos) AS UNSIGNED)), 0) + 1
+             FROM facturas WHERE numero_Fact LIKE :pattern'
+        );
+        $stmt->bindValue(':pos', strlen($base) + 1, PDO::PARAM_INT);
+        $stmt->bindValue(':pattern', $base . '%');
+        $stmt->execute();
         $next = (int) $stmt->fetchColumn();
 
-        return sprintf('%s-%s-%05d', $prefix, $year, $next);
+        return sprintf('%s%05d', $base, $next);
     }
 }

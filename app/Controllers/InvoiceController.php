@@ -71,11 +71,17 @@ final class InvoiceController
         $prefixStmt = $pdo->query("SELECT setting_value FROM configuracion WHERE setting_key = 'invoice_prefix'");
         $prefix = $prefixStmt->fetchColumn() ?: 'FE';
 
-        $stmt = $pdo->prepare('SELECT COUNT(*) + 1 FROM facturas WHERE YEAR(issue_date) = :year');
-        $stmt->execute(['year' => $year]);
+        $base = sprintf('%s-%s-', $prefix, $year);
+        $stmt = $pdo->prepare(
+            'SELECT COALESCE(MAX(CAST(SUBSTRING(numero_Fact, :pos) AS UNSIGNED)), 0) + 1
+             FROM facturas WHERE numero_Fact LIKE :pattern'
+        );
+        $stmt->bindValue(':pos', strlen($base) + 1, \PDO::PARAM_INT);
+        $stmt->bindValue(':pattern', $base . '%');
+        $stmt->execute();
         $next = (int) $stmt->fetchColumn();
 
-        Response::json(['ok' => true, 'data' => sprintf('%s-%s-%05d', $prefix, $year, $next)]);
+        Response::json(['ok' => true, 'data' => sprintf('%s%05d', $base, $next)]);
     }
 
     public function store(): void
@@ -382,6 +388,15 @@ final class InvoiceController
             if (!isset($item['unit_price']) || (float) $item['unit_price'] < 0) {
                 return "El item {$itemNum} tiene un precio invalido.";
             }
+            $pct = $item['descuento_pct'] ?? null;
+            if ($pct !== null && $pct !== '' && (!is_numeric($pct) || (float) $pct < 0 || (float) $pct > 100)) {
+                return "El item {$itemNum} tiene un descuento invalido (debe estar entre 0 y 100).";
+            }
+        }
+
+        $descuentoGlobal = $payload['descuento_global'] ?? null;
+        if ($descuentoGlobal !== null && $descuentoGlobal !== '' && (!is_numeric($descuentoGlobal) || (float) $descuentoGlobal < 0 || (float) $descuentoGlobal > 100)) {
+            return 'Descuento global invalido (debe estar entre 0 y 100).';
         }
 
         $status = $payload['status'] ?? 'borrador';
