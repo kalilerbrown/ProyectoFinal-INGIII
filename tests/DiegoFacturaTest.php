@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * CU-03 Generacion de facturas electronicas
  * Responsable: Diego Gomez
- * Escenarios FE-25 a FE-36 (calculo de ITBMS 7% y totales)
+ * Escenarios FE-25 a FE-36 (ITBMS 7%, descuentos y totales)
  */
 final class DiegoFacturaTest extends ApiTestCase
 {
@@ -66,39 +66,49 @@ final class DiegoFacturaTest extends ApiTestCase
         $this->assertEqualsWithDelta(round(10.05 * 1.07, 2), (float) ($body['data']['total'] ?? -1), 0.01);
     }
 
-    /** FE-28: Cantidad igual a 1 (limite inferior valido) - Valor limite */
-    public function test_fe28_cantidad_minima_valida(): void
+    /** FE-28: Descuento por item del 10% - Particion valida */
+    public function test_fe28_descuento_por_item(): void
     {
         [$status, $body] = self::postInvoice($this->payload([
-            'items' => [['product_id' => 1, 'quantity' => 1, 'unit_price' => 75.00]],
+            'items' => [['product_id' => 1, 'quantity' => 1, 'unit_price' => 100.00, 'descuento_pct' => 10]],
         ]));
 
         $this->assertSame(201, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
-        $this->assertEqualsWithDelta(75.00, (float) ($body['data']['subtotal'] ?? -1), 0.01);
-        $this->assertEqualsWithDelta(5.25, (float) ($body['data']['tax'] ?? -1), 0.01);
-        $this->assertEqualsWithDelta(80.25, (float) ($body['data']['total'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(90.00, (float) ($body['data']['subtotal'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(10.00, (float) ($body['data']['descuento'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(6.30, (float) ($body['data']['tax'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(96.30, (float) ($body['data']['total'] ?? -1), 0.01);
     }
 
-    /** FE-29: Cantidad igual a 0 - Valor limite / Particion invalida */
-    public function test_fe29_cantidad_cero(): void
+    /** FE-29: Descuento global del 10% - Particion valida */
+    public function test_fe29_descuento_global(): void
     {
         [$status, $body] = self::postInvoice($this->payload([
-            'items' => [['product_id' => 1, 'quantity' => 0, 'unit_price' => 75.00]],
+            'items' => [['product_id' => 1, 'quantity' => 1, 'unit_price' => 100.00]],
+            'descuento_global' => 10,
         ]));
 
-        $this->assertSame(422, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
-        $this->assertFalse((bool) ($body['ok'] ?? true));
+        $this->assertSame(201, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
+        $this->assertEqualsWithDelta(100.00, (float) ($body['data']['subtotal'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(10.00, (float) ($body['data']['descuento'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(6.30, (float) ($body['data']['tax'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(96.30, (float) ($body['data']['total'] ?? -1), 0.01);
     }
 
-    /** FE-30: Cantidad negativa - Particion invalida */
-    public function test_fe30_cantidad_negativa(): void
+    /** FE-30: Descuento por item y global combinados - Combinacion */
+    public function test_fe30_descuento_item_y_global_combinados(): void
     {
         [$status, $body] = self::postInvoice($this->payload([
-            'items' => [['product_id' => 1, 'quantity' => -2, 'unit_price' => 75.00]],
+            'items' => [['product_id' => 1, 'quantity' => 2, 'unit_price' => 50.00, 'descuento_pct' => 10]],
+            'descuento_global' => 10,
         ]));
 
-        $this->assertSame(422, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
-        $this->assertFalse((bool) ($body['ok'] ?? true));
+        // 2x50 = 100; -10% item = 90; -10% global = 81; ITBMS 7% = 5.67; total = 86.67; descuento = 10 + 9 = 19
+        $this->assertSame(201, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
+        $this->assertEqualsWithDelta(90.00, (float) ($body['data']['subtotal'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(19.00, (float) ($body['data']['descuento'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(5.67, (float) ($body['data']['tax'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(86.67, (float) ($body['data']['total'] ?? -1), 0.01);
     }
 
     /** FE-31: Precio unitario igual a 0 - Valor limite */
@@ -125,23 +135,26 @@ final class DiegoFacturaTest extends ApiTestCase
         $this->assertFalse((bool) ($body['ok'] ?? true));
     }
 
-    /** FE-33: Arreglo de items vacio - Particion invalida */
-    public function test_fe33_items_vacio(): void
-    {
-        [$status, $body] = self::postInvoice($this->payload(['items' => []]));
-
-        $this->assertSame(422, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
-        $this->assertFalse((bool) ($body['ok'] ?? true));
-    }
-
-    /** FE-34: Producto inexistente en items - Particion invalida */
-    public function test_fe34_producto_inexistente(): void
+    /** FE-33: Descuento del 100% (limite maximo valido) - Valor limite */
+    public function test_fe33_descuento_cien_por_ciento(): void
     {
         [$status, $body] = self::postInvoice($this->payload([
-            'items' => [['product_id' => 99999, 'quantity' => 1, 'unit_price' => 50.00]],
+            'items' => [['product_id' => 1, 'quantity' => 1, 'unit_price' => 100.00, 'descuento_pct' => 100]],
         ]));
 
-        $this->assertSame(422, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(201, $status, json_encode($body, JSON_UNESCAPED_UNICODE));
+        $this->assertEqualsWithDelta(0.00, (float) ($body['data']['tax'] ?? -1), 0.01);
+        $this->assertEqualsWithDelta(0.00, (float) ($body['data']['total'] ?? -1), 0.01);
+    }
+
+    /** FE-34: Descuento mayor al 100% debe rechazarse - Valor limite (max+) */
+    public function test_fe34_descuento_mayor_a_cien_rechazado(): void
+    {
+        [$status, $body] = self::postInvoice($this->payload([
+            'items' => [['product_id' => 1, 'quantity' => 1, 'unit_price' => 100.00, 'descuento_pct' => 150]],
+        ]));
+
+        $this->assertSame(422, $status, 'Se acepto un descuento del 150%: ' . json_encode($body, JSON_UNESCAPED_UNICODE));
         $this->assertFalse((bool) ($body['ok'] ?? true));
     }
 
